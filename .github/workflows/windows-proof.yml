@@ -1,0 +1,61 @@
+name: windows-proof
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  window:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blood (pinned)
+        shell: pwsh
+        run: |
+          $ver = (Get-Content blood.version).Trim()
+          $url = "https://github.com/anomalyco/blood/releases/download/v$ver/blood-$ver-windows-x86_64.zip"
+          Invoke-WebRequest -Uri $url -OutFile blood.zip
+          Expand-Archive blood.zip -DestinationPath "$PWD\blood"
+          Get-ChildItem "$PWD\blood" | Select-Object Name
+          "$PWD\blood" | Out-File -FilePath $env:GITHUB_PATH -Append
+          & "$PWD\blood\blood.exe" --version
+
+      - name: Check and lint
+        shell: pwsh
+        run: |
+          blood check
+          blood lint
+
+      - name: Build
+        shell: pwsh
+        run: |
+          blood build kstudio_labs_blood.main -o app.exe
+          Get-Item app.exe | Select-Object Name, Length
+
+      - name: Run the window and capture it
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "$PWD\app.exe" -PassThru
+          Start-Sleep -Seconds 8
+          if ($p.HasExited) { Write-Error "app exited with $($p.ExitCode) before capture"; exit 1 }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $bmp = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.CopyFromScreen($vs.Left, $vs.Top, 0, 0, $bmp.Size)
+          $bmp.Save("$PWD\window.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $g.Dispose(); $bmp.Dispose()
+          Get-Item window.png | Select-Object Name, Length
+          Stop-Process -Id $p.Id -Force
+          if (-not (Test-Path window.png)) { exit 1 }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: window-proof
+          path: window.png
