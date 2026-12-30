@@ -1,36 +1,55 @@
-name: windows-proof
+name: ci
 
 on:
-  workflow_dispatch:
   push:
-    branches: ["**"]
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  window:
+  check:
+    name: blood check and lint
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Blood (pinned)
+      - name: Install Blood (pinned in blood.version)
         shell: pwsh
         run: |
           $ver = (Get-Content blood.version).Trim()
           $url = "https://github.com/anomalyco/blood/releases/download/v$ver/blood-$ver-windows-x86_64.zip"
           Invoke-WebRequest -Uri $url -OutFile blood.zip
           Expand-Archive blood.zip -DestinationPath "$PWD\blood"
-          Get-ChildItem "$PWD\blood" | Select-Object Name
           "$PWD\blood" | Out-File -FilePath $env:GITHUB_PATH -Append
-          & "$PWD\blood\blood.exe" --version
+          blood --version
 
-      - name: Check and lint
+      - name: Check
+        shell: pwsh
+        run: blood check
+
+      - name: Lint
+        shell: pwsh
+        run: blood lint
+
+  window:
+    name: build and open the window
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Blood (pinned in blood.version)
         shell: pwsh
         run: |
-          blood check
-          blood lint
+          $ver = (Get-Content blood.version).Trim()
+          $url = "https://github.com/anomalyco/blood/releases/download/v$ver/blood-$ver-windows-x86_64.zip"
+          Invoke-WebRequest -Uri $url -OutFile blood.zip
+          Expand-Archive blood.zip -DestinationPath "$PWD\blood"
+          "$PWD\blood" | Out-File -FilePath $env:GITHUB_PATH -Append
+          blood --version
 
       - name: Build
         shell: pwsh
@@ -38,12 +57,12 @@ jobs:
           blood build kstudio_labs_blood.main -o app.exe
           Get-Item app.exe | Select-Object Name, Length
 
-      - name: Run the window and capture it
+      - name: Open the window and capture it
         shell: pwsh
         run: |
           $p = Start-Process -FilePath "$PWD\app.exe" -PassThru
           Start-Sleep -Seconds 8
-          if ($p.HasExited) { Write-Error "app exited with $($p.ExitCode) before capture"; exit 1 }
+          if ($p.HasExited) { Write-Error "app exited with code $($p.ExitCode) before the capture"; exit 1 }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $vs = [System.Windows.Forms.SystemInformation]::VirtualScreen
           $bmp = New-Object System.Drawing.Bitmap $vs.Width, $vs.Height
@@ -53,7 +72,6 @@ jobs:
           $g.Dispose(); $bmp.Dispose()
           Get-Item window.png | Select-Object Name, Length
           Stop-Process -Id $p.Id -Force
-          if (-not (Test-Path window.png)) { exit 1 }
 
       - uses: actions/upload-artifact@v4
         with:
