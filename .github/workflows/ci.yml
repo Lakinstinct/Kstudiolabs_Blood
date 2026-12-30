@@ -36,6 +36,10 @@ jobs:
         shell: pwsh
         run: blood lint
 
+      - name: Test
+        shell: pwsh
+        run: blood test
+
   window:
     name: build and open the window
     runs-on: windows-latest

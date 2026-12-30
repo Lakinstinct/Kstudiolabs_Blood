@@ -1,0 +1,17 @@
+namespace kstudio_labs_blood
+
+test "the shell presents a frame at the default window size" {
+    let w = ui.Scene.open<Msg>(128u64, 1180.0, 760.0)
+    let shell = ui.FakeShell {}
+    assert w.step_with(State {}, mut shell, ui.OutlineText {}, draw) == ui.engine.FrameKind.Rebuild { cause: ui.engine.Cause.Open }
+    assert shell.presented == 1
+    assert shell.runs > 10
+}
+
+test "the shell presents a frame at the minimum window size" {
+    let w = ui.Scene.open<Msg>(128u64, 960.0, 600.0)
+    let shell = ui.FakeShell {}
+    assert w.step_with(State {}, mut shell, ui.OutlineText {}, draw) == ui.engine.FrameKind.Rebuild { cause: ui.engine.Cause.Open }
+    assert shell.presented == 1
+    assert shell.runs > 10
+}
