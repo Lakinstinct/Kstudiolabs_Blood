@@ -19,12 +19,14 @@ jobs:
       - name: Install Blood (pinned in blood.version)
         shell: pwsh
         run: |
+          # The Blood repo's own installer, which checks the archive's SHA-256 before installing.
           $ver = (Get-Content blood.version).Trim()
-          $url = "https://github.com/anomalyco/blood/releases/download/v$ver/blood-$ver-windows-x86_64.zip"
-          Invoke-WebRequest -Uri $url -OutFile blood.zip
-          Expand-Archive blood.zip -DestinationPath "$PWD\blood"
-          "$PWD\blood" | Out-File -FilePath $env:GITHUB_PATH -Append
-          blood --version
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1" -OutFile install-blood.ps1
+          pwsh -File install-blood.ps1 -Version $ver
+          $bin = Join-Path $env:LOCALAPPDATA "Programs\Blood\bin"
+          if (-not (Test-Path (Join-Path $bin "blood.exe"))) { Write-Error "blood.exe not installed at $bin"; exit 1 }
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Append
+          & (Join-Path $bin "blood.exe") --version
 
       - name: Check
         shell: pwsh
@@ -44,12 +46,14 @@ jobs:
       - name: Install Blood (pinned in blood.version)
         shell: pwsh
         run: |
+          # The Blood repo's own installer, which checks the archive's SHA-256 before installing.
           $ver = (Get-Content blood.version).Trim()
-          $url = "https://github.com/anomalyco/blood/releases/download/v$ver/blood-$ver-windows-x86_64.zip"
-          Invoke-WebRequest -Uri $url -OutFile blood.zip
-          Expand-Archive blood.zip -DestinationPath "$PWD\blood"
-          "$PWD\blood" | Out-File -FilePath $env:GITHUB_PATH -Append
-          blood --version
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/anomalyco/blood/HEAD/tools/install/install.ps1" -OutFile install-blood.ps1
+          pwsh -File install-blood.ps1 -Version $ver
+          $bin = Join-Path $env:LOCALAPPDATA "Programs\Blood\bin"
+          if (-not (Test-Path (Join-Path $bin "blood.exe"))) { Write-Error "blood.exe not installed at $bin"; exit 1 }
+          $bin | Out-File -FilePath $env:GITHUB_PATH -Append
+          & (Join-Path $bin "blood.exe") --version
 
       - name: Build
         shell: pwsh
